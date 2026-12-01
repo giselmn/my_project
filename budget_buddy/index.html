@@ -12,6 +12,20 @@
     <p>Track your budget and get reactions from your favorite characters!</p>
   </header>
 
+  <form id="login-form">
+    <h2>Login</h2>
+    <label for="username">Username:</label>
+    <input type="text" id="username" placeholder="Enter your username" required>
+    
+    <label for="password">Password:</label>
+    <input type="password" id="password" placeholder="Enter your password" required>
+    
+    <button type="submit">Login</button>
+    <p id="login-message" style="color: red; display: none;">Invalid login. Please try again.</p>
+  </form>
+
+
+  <div id="budget-section" style="display: none;">
   <main style="display: flex; gap: 2rem; align-items: flex-start;">
     <!-- Pie Chart -->
     <div style="width: 300px; height: 300px;">
@@ -65,6 +79,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <!-- For backend-connected frontend just change to script-backend.js -->
-  <script src="script.js"></script>
+  <script src="script-backend.js"></script>
 </body>
 </html>

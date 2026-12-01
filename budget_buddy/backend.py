@@ -7,7 +7,7 @@ from security import create_access_token, verify_access_token
 from functools import wraps
 from sqlalchemy.orm import Session
 from database import SessionLocal
-from models import User, Expense
+from models import User, Expense, Income
 from passlib.context import CryptContext
 
 app = FastAPI()
@@ -115,17 +115,25 @@ class ExpenseRequest(BaseModel):
 
 expenses = []
 
-@app.post("/set-income")
-async def set_income(request: IncomeRequest, current_user: dict = Depends(get_current_user)):
-    global initial_income, remaining_balance
-    if initial_income == 0:
-        initial_income = request.income
-        remaining_balance = initial_income
-        return {
-            "message": "Income set successfully",
-            "initialIncome": initial_income,
-            "remainingBalance": remaining_balance,
-        }
+@app.post("/set-income", summary="Set initial income")
+async def set_income(request: IncomeRequest, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    # Check if income is already set
+    existing_income = db.query(Income).filter(Income.user_id == current_user["id" ]).first()
+    if existing_income:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Income already set"
+        )
+    
+    # Add income to the database
+    income = Income(amount=request.income, user_id=current_user["id"])
+    db.add(income)
+    db.commit()
+    db.refresh(income)
+    return {
+        "message": "Income set successfully",
+        "initialIncome": income.amount,
+    }
 
 @app.post("/add-expense", summary="Add a new expense")
 async def add_expense(request: ExpenseRequest, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -139,10 +147,22 @@ async def add_expense(request: ExpenseRequest, current_user: dict = Depends(get_
         "expense": {"id": expense.id, "amount": expense.amount, "category": expense.category},
     }
 
-@app.get("/balance")
-async def get_balance(current_user: dict = Depends(get_current_user)):
+@app.get("/balance", summary="Get balance")
+async def get_balance(current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    # Calculate total income
+    total_income = db.query(Income).filter(Income.user_id == current_user["id"]).all()
+    income_sum = sum(i.amount for i in total_income)
+
+    # Calculate total expenses
+    total_expenses = db.query(Expense).filter(Expense.user_id == current_user["id"]).all()
+    expense_sum = sum(e.amount for e in total_expenses)
+
+    # Calculate remaining balance
+    remaining_balance = income_sum - expense_sum
+
     return {
-        "initialIncome": initial_income,
+        "totalIncome": income_sum,
+        "totalExpenses": expense_sum,
         "remainingBalance": remaining_balance,
     }
 

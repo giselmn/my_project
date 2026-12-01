@@ -1,4 +1,40 @@
 const API_URL = "http://127.0.0.1:8000"; // FastAPI backend URL
+let authToken = null; // Store the authentication token globally
+
+// Login function
+async function login(username, password) {
+    const response = await fetch(`${API_URL}/token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ username, password }),
+    });
+
+    if (response.ok) {
+        const data = await response.json();
+        authToken = data.access_token; // Store the token globally
+        console.log("Login successful! Token:", authToken);
+    } else {
+        const errorData = await response.json();
+        throw new Error(errorData.detail || "Login failed");
+    }
+}
+
+// Add event listener to the login form
+document.getElementById("login-form").addEventListener("submit", async function (e) {
+    e.preventDefault(); // Prevent form submission
+
+    const username = document.getElementById("username").value;
+    const password = document.getElementById("password").value;
+
+    try {
+        await login(username, password); // Call the login function
+        document.getElementById("login-form").style.display = "none"; // Hide login form
+        document.getElementById("budget-section").style.display = "block"; // Show budget section
+    } catch (error) {
+        document.getElementById("login-message").style.display = "block"; // Show error message
+        console.error("Login error:", error.message);
+    }
+});
 
 // Add event listener to the form
 document.getElementById("budget-form").addEventListener("submit", async function (e) {
@@ -17,7 +53,10 @@ document.getElementById("budget-form").addEventListener("submit", async function
             console.log("Sending income to backend:", { income });
             const response = await fetch(`${API_URL}/set-income`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: { 
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${authToken}`, // Include the token in the request 
+                },
                 body: JSON.stringify({ income }),
             });
             const data = await response.json();
@@ -39,8 +78,10 @@ document.getElementById("budget-form").addEventListener("submit", async function
         try {
             const response = await fetch(`${API_URL}/add-expense`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ expense: expenseAmount, category: expenseCategory }),
+                headers: { 
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${authToken}`, // Include the token in the request 
+                },                body: JSON.stringify({ expense: expenseAmount, category: expenseCategory }),
             });
             const data = await response.json();
             if (response.ok) {

@@ -23,3 +23,6 @@ To create local database::
 
         pip install sqlalchemy sqlite3
         python main.py
+
+To activate venv:
+        source /Users/giselmejia/Documents/my_project/budget_buddy/.venv/bin/activate
