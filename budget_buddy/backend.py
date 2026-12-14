@@ -46,7 +46,7 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
             detail="User not found",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return {"id": user.id, "username": user.username}
+    return user
 
 from pydantic import BaseModel
 
@@ -98,7 +98,7 @@ def login(username: str = Form(...), password: str = Form(...), db: Session = De
     return {"access_token": access_token, "token_type": "bearer"}
 
 @app.get("/protected-route")
-def protected_route(current_user: dict = Depends(get_current_user)):
+def protected_route(current_user: User = Depends(get_current_user)):
     return {"message": f"Hello, {current_user['sub']}!"}
 
 # In-memory storage for practice
@@ -116,9 +116,9 @@ class ExpenseRequest(BaseModel):
 expenses = []
 
 @app.post("/set-income", summary="Set initial income")
-async def set_income(request: IncomeRequest, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+async def set_income(request: IncomeRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     # Check if income is already set
-    existing_income = db.query(Income).filter(Income.user_id == current_user["id" ]).first()
+    existing_income = db.query(Income).filter(Income.user_id == current_user.id).first()
     if existing_income:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -126,7 +126,7 @@ async def set_income(request: IncomeRequest, current_user: dict = Depends(get_cu
         )
     
     # Add income to the database
-    income = Income(amount=request.income, user_id=current_user["id"])
+    income = Income(amount=request.income, user_id=current_user.id)
     db.add(income)
     db.commit()
     db.refresh(income)
@@ -136,9 +136,9 @@ async def set_income(request: IncomeRequest, current_user: dict = Depends(get_cu
     }
 
 @app.post("/add-expense", summary="Add a new expense")
-async def add_expense(request: ExpenseRequest, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+async def add_expense(request: ExpenseRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     # Create a new expense
-    expense = Expense(amount=request.expense, category=request.category, user_id=current_user["id"])
+    expense = Expense(amount=request.expense, category=request.category, user_id=current_user.id)
     db.add(expense)
     db.commit()
     db.refresh(expense)
@@ -148,13 +148,13 @@ async def add_expense(request: ExpenseRequest, current_user: dict = Depends(get_
     }
 
 @app.get("/balance", summary="Get balance")
-async def get_balance(current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+async def get_balance(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     # Calculate total income
-    total_income = db.query(Income).filter(Income.user_id == current_user["id"]).all()
+    total_income = db.query(Income).filter(Income.user_id == current_user.id).all()
     income_sum = sum(i.amount for i in total_income)
 
     # Calculate total expenses
-    total_expenses = db.query(Expense).filter(Expense.user_id == current_user["id"]).all()
+    total_expenses = db.query(Expense).filter(Expense.user_id == current_user.id).all()
     expense_sum = sum(e.amount for e in total_expenses)
 
     # Calculate remaining balance
@@ -179,10 +179,15 @@ async def expense_summary():
         category_totals[expense["category"]] = category_totals.get(expense["category"], 0) + expense["amount"]
     return {"categoryTotals": category_totals}
 
-@app.post("/reset")
-async def reset_income():
-    global initial_income, remaining_balance, expenses
-    initial_income = 0
-    remaining_balance = 0
-    expenses = []
-    return {"message": "Income and expenses have been reset"}
+@app.post("/reset", summary="Reset income and expenses for the current user")
+async def reset_income(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    # Delete all expenses for the current user
+    db.query(Expense).filter(Expense.user_id == current_user.id).delete()
+
+    # Delete the income for the current user
+    db.query(Income).filter(Income.user_id == current_user.id).delete()
+
+    # Commit the changes to the database
+    db.commit()
+
+    return {"message": "Income and expenses have been reset for the current user"}
