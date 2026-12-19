@@ -197,7 +197,17 @@ document.getElementById("budget-form").addEventListener("submit", async function
         result.textContent =
             `You spent $${expenseAmount.toFixed(2)} on ${expenseCategory}.`;
 
-        document.getElementById("character-img").src = "assets/remie_proud.webp";
+        await fetchInitialData();
+
+        const remainingBalance = parseFloat(
+            document.getElementById("remaining-balance").textContent
+        );
+        
+        if (remainingBalance <= 0) {
+            document.getElementById("character-img").src = "assets/remie_work.gif";
+        } else {
+            document.getElementById("character-img").src = "assets/remie_proud.webp";
+        }
 
         // Refresh balance and expense report using backend data
         await fetchInitialData();
